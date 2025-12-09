@@ -74,11 +74,7 @@ class PropertyController {
         ];
     }
     
-    // --- CREATE OPERATION ---
 
-    /**
-     * Memvalidasi data property baru. [cite: 165]
-     */
     private function validatePropertyData($data) {
         $errors = [];
         
@@ -166,10 +162,52 @@ class PropertyController {
         }
     }
 
-    // --- DELETE OPERATION ---
+    public function getPropertyByID($property_id) {
+        $sql = "SELECT * FROM msproperty WHERE propertyid = ?";
+        
+        try {
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute([$property_id]);
+            return $stmt->fetch(); // Mengembalikan satu baris data properti
+        } catch (PDOException $e) {
+            return false;
+        }
+    }
+
+    public function updateProperty($property_id, $data) {
+        $errors = $this->validatePropertyData($data);
+        
+        if (!empty($errors)) {
+            return ['success' => false, 'errors' => $errors, 'message' => "Validation failed."];
+        }
+
+        $sql = "UPDATE msproperty 
+                SET propertyname = ?, propertylocation = ?, propertyprice = ?, propertydescription = ?, propertyrating = ?, categoryid = ? 
+                WHERE propertyid = ?";
+                
+        try {
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute([
+                $data['name'],
+                $data['location'],
+                $data['price'],
+                $data['description'],
+                $data['rating'],
+                $data['categoryid'],
+                $property_id
+            ]); 
+            
+            if ($stmt->rowCount() > 0) {
+                 return ['success' => true, 'message' => "Property updated successfully."];
+            } else {
+                 return ['success' => false, 'message' => "Property ID not found or data unchanged."];
+            }
+        } catch (PDOException $e) {
+            return ['success' => false, 'message' => "Database error during update."];
+        }
+    }
 
     /**
-     * Menghapus properti yang dipilih. [cite: 162]
      */
     public function deleteProperty($property_id) {
         // Cek Foreign Key Constraint (Jika properti sudah ada di transaksi, DELETE akan gagal)

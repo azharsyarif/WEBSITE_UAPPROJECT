@@ -157,7 +157,7 @@ unset($_SESSION['success_message'], $_SESSION['error_message'], $_SESSION['valid
                             <td style="padding: 10px;"><?php echo htmlspecialchars($prop['propertyrating']); ?></td>
                             <td style="padding: 10px;"><?php echo htmlspecialchars($prop['categoryname']); ?></td>
                             <td style="padding: 10px;">
-                                <a href="edit_property.php?id=<?php echo $prop['propertyid']; ?>" class="table-action-btn edit-btn" style="background-color: #f0ad4e; color: white;">Edit</a>
+                                <a href="editProperty.php?id=<?php echo $prop['propertyid']; ?>" class="table-action-btn edit-btn" style="background-color: #f0ad4e; color: white;">Edit</a>
                                 
                                 <a href="../../Controllers/PropertyController.php?action=delete_property&id=<?php echo $prop['propertyid']; ?>" 
                                    onclick="return confirm('Are you sure you want to delete this property?')"
