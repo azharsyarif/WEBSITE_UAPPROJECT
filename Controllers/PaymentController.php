@@ -13,18 +13,40 @@ class PaymentController {
     /**
      * Mengambil daftar semua tipe pembayaran.
      */
-    public function getAllPaymentTypes() {
+// --- Di dalam PropertyController.php ---
+
+// --- Di dalam PropertyController.php ---
+
+    public function getAllCategories() {
         try {
-            $stmt = $this->db->query("SELECT paymenttypeid, paymenttypename FROM mspaymenttype ORDER BY paymenttypename ASC");
+            // Pastikan nama kolom di SELECT query sesuai
+            $stmt = $this->db->query("SELECT categoryid, categoryname,  FROM mscategory ORDER BY categoryname ASC");
             return $stmt->fetchAll(PDO::FETCH_ASSOC); 
         } catch (PDOException $e) {
+            // Selalu kembalikan array kosong jika gagal, agar View tidak error
+            error_log("Error fetching categories: " . $e->getMessage());
             return [];
         }
     }
 
-    /**
-     * Menyisipkan (Insert) tipe pembayaran baru.
-     */
+    
+
+    public function getAllPaymentTypes() {
+    $sql = "SELECT paymenttypeid, paymenttypename
+            FROM mspaymenttype
+            ORDER BY paymenttypeid ASC";
+
+    try {
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    } catch (PDOException $e) {
+        error_log("DB Error fetching payment types: " . $e->getMessage());
+        return [];
+    }
+}
+
+
     public function insertNewPaymentType($name) {
         if (empty(trim($name))) {
             return ['success' => false, 'message' => "Payment Type Name must be filled."];

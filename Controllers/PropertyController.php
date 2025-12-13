@@ -24,6 +24,53 @@ class PropertyController {
         }
     }
 
+
+    
+
+public function getAllProperties() {
+    $page = $_GET['page'] ?? 1; // Ambil halaman saat ini dari URL, default ke 1
+    $limit = 6; // Jumlah properti per halaman (bisa disesuaikan)
+    $offset = ($page - 1) * $limit;
+    
+    try {
+        // Query untuk menghitung total properti (untuk paginasi)
+        $total_stmt = $this->db->query("SELECT COUNT(propertyid) FROM msproperty");
+        $total_properties = $total_stmt->fetchColumn();
+        $total_pages = ceil($total_properties / $limit);
+        
+        // Query untuk mengambil properti yang sebenarnya
+        $sql = "SELECT propertyid, propertyname, propertylocation, propertyprice 
+                FROM msproperty 
+                ORDER BY propertyid DESC 
+                LIMIT :limit OFFSET :offset";
+        
+        $stmt = $this->db->prepare($sql);
+        $stmt->bindParam(':limit', $limit, PDO::PARAM_INT);
+        $stmt->bindParam(':offset', $offset, PDO::PARAM_INT);
+        $stmt->execute();
+        
+        $properties = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        
+        // KEMBALIKAN HASIL DENGAN KUNCI YANG BENAR
+        return [
+            'properties' => $properties,       // Kunci 'properties' (array)
+            'total_properties' => $total_properties,
+            'total_pages' => $total_pages,
+            'current_page' => $page
+        ];
+        
+    } catch (PDOException $e) {
+        // Tangani kegagalan (ini mencegah Warning Undefined Array Key 'properties')
+        error_log("Error fetching all properties: " . $e->getMessage());
+        return [
+            'properties' => [], // PENTING: Jika gagal, kembalikan array kosong
+            'total_properties' => 0,
+            'total_pages' => 1,
+            'current_page' => 1
+        ];
+    }
+}
+
     /**
      * Mengambil daftar properti dengan dukungan pencarian dan pagination.
      * Kriteria: Show 5 properties in one page.
@@ -73,7 +120,75 @@ class PropertyController {
             'current_page' => $page
         ];
     }
-    
+        public function getPropertiesByCategory($category_id = null, $search_query = '', $page = 1) {
+        $limit = 9; // Tampilkan 9 properti per halaman
+        $offset = ($page - 1) * $limit;
+        
+        $where_clauses = [];
+        $params = [];
+        
+        // 1. Filter berdasarkan Kategori (Jika ID Kategori ada)
+        if (!empty($category_id)) {
+            $where_clauses[] = "ms.categoryid = ?";
+            $params[] = (int)$category_id;
+        }
+        
+        // 2. Filter berdasarkan Pencarian (Nama Properti atau Lokasi)
+        if (!empty($search_query)) {
+            $search_term = "%" . $search_query . "%";
+            $where_clauses[] = "(ms.propertyname ILIKE ? OR ms.propertylocation ILIKE ?)";
+            $params[] = $search_term;
+            $params[] = $search_term;
+        }
+        
+        $where_sql = count($where_clauses) > 0 ? ' WHERE ' . implode(' AND ', $where_clauses) : '';
+        
+        try {
+            // Query untuk menghitung total properti
+            $sql_count = "SELECT COUNT(*) FROM msproperty ms" . $where_sql;
+            $stmt_count = $this->db->prepare($sql_count);
+            $stmt_count->execute($params);
+            $total_properties = $stmt_count->fetchColumn();
+            $total_pages = ceil($total_properties / $limit);
+            
+            // Query untuk mengambil data properti
+            $sql_data = "SELECT ms.propertyid, ms.propertyname, ms.propertylocation, ms.propertyprice, mc.categoryname 
+                        FROM msproperty ms
+                        JOIN mscategory mc ON ms.categoryid = mc.categoryid" 
+                        . $where_sql . " 
+                        ORDER BY ms.propertyid DESC 
+                        LIMIT :limit OFFSET :offset";
+            
+            // Tambahkan limit dan offset ke params
+            $params_data = $params;
+            $params_data[] = $limit;
+            $params_data[] = $offset;
+
+            $stmt_data = $this->db->prepare($sql_data);
+
+            // Binding params (sedikit lebih kompleks karena ada tipe data campuran)
+            // Kita gunakan execute dengan array params_data
+            $stmt_data->execute($params_data);
+            
+            $properties = $stmt_data->fetchAll(PDO::FETCH_ASSOC);
+            
+            return [
+                'properties' => $properties,
+                'total_properties' => $total_properties,
+                'total_pages' => $total_pages,
+                'current_page' => $page
+            ];
+            
+        } catch (PDOException $e) {
+            error_log("DB Error fetching properties: " . $e->getMessage());
+            return [
+                'properties' => [],
+                'total_properties' => 0,
+                'total_pages' => 1,
+                'current_page' => 1
+            ];
+        }
+    }
 
     private function validatePropertyData($data) {
         $errors = [];
@@ -142,15 +257,16 @@ class PropertyController {
                 
         // ...
         try {
-            $stmt = $this->db->prepare($sql);
-            $stmt->execute([
-                $data['name'],
-                $data['location'],
-                $data['price'],
-                $data['description'],
-                $data['rating'],
-                $data['categoryid']
-            ]); 
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([
+            // PERBAIKAN: Gunakan kunci pendek yang SAMA dengan validation dan View
+            trim($data['name']),            // <-- Perbaikan: Menggunakan 'name'
+            trim($data['location']),        // <-- Perbaikan: Menggunakan 'location'
+            $data['price'],                // <-- Perbaikan: Menggunakan 'price'
+            trim($data['description']),
+            $data['rating'],
+            $data['categoryid']
+        ]);
             
             return ['success' => true, 'message' => 'New place successfully inserted.']; 
         } catch (PDOException $e) {
@@ -162,17 +278,26 @@ class PropertyController {
         }
     }
 
-    public function getPropertyByID($property_id) {
-        $sql = "SELECT * FROM msproperty WHERE propertyid = ?";
-        
-        try {
-            $stmt = $this->db->prepare($sql);
-            $stmt->execute([$property_id]);
-            return $stmt->fetch(); // Mengembalikan satu baris data properti
-        } catch (PDOException $e) {
-            return false;
-        }
+public function getPropertyByID($property_id) {
+    if (empty($property_id) || !is_numeric($property_id)) {
+        return false;
     }
+
+    // Query untuk mengambil semua detail properti, termasuk nama kategori.
+    $sql = "SELECT ms.*, mc.categoryname 
+            FROM msproperty ms
+            JOIN mscategory mc ON ms.categoryid = mc.categoryid
+            WHERE ms.propertyid = ?";
+
+    try {
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([(int)$property_id]);
+        return $stmt->fetch(PDO::FETCH_ASSOC); 
+    } catch (PDOException $e) {
+        error_log("DB Error fetching property detail: " . $e->getMessage());
+        return false;
+    }
+}
 
     public function updateProperty($property_id, $data) {
         $errors = $this->validatePropertyData($data);

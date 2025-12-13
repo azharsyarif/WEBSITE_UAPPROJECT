@@ -1,20 +1,12 @@
 <?php
-// File: /controllers/UserController.php
-
-// Pastikan jalur file koneksi database sudah benar
 require_once __DIR__ . '/../config/database.php';
-
 class UserController {
     private $db;
 
     public function __construct() {
-        // Objek koneksi PDO disimpan ke dalam variabel $this->db
         $this->db = connectDB(); 
     }
 
-    /**
-     * Otentikasi pengguna untuk proses Login.
-     */
     public function loginUser($email, $password, $rememberMe) {
         
         // 1. Validasi Input
@@ -23,16 +15,14 @@ class UserController {
         }
 
         // 2. Cari user berdasarkan Email
-        // Menggunakan huruf kecil (msuser) karena ini adalah konvensi PostgreSQL
         $sql = "SELECT userid, userpassword, username, userrole FROM msuser WHERE useremail = ?";
         
         try {
             $stmt = $this->db->prepare($sql);
             $stmt->execute([$email]);
-            $user = $stmt->fetch();
+            $user = $stmt->fetch(PDO::FETCH_ASSOC); // Pastikan fetch pakai assoc
             $stmt->closeCursor(); 
         } catch (PDOException $e) {
-            // Ini akan menangkap error database saat mencari user
             return ['success' => false, 'message' => "Database error during login."];
         }
 
@@ -45,7 +35,7 @@ class UserController {
             }
             $_SESSION['UserID'] = $user['userid'];
             $_SESSION['UserName'] = $user['username'];
-            $_SESSION['UserRole'] = $user['userrole']; // Penting untuk otorisasi
+            $_SESSION['UserRole'] = $user['userrole']; 
             
             // Atur Cookie 'Remember Me' (berlaku 1 minggu)
             if ($rememberMe) {
@@ -101,15 +91,6 @@ class UserController {
             $errors['password'] = "Password must be filled.";
         } else if (strlen($password) < 8) {
             $errors['password'] = "Password must be at least 8 characters long.";
-        // } else if (!preg_match('/[A-Z]/', $password)) {
-        //     $errors['password'] = "Password must contain at least 1 uppercase letter.";
-        // } else if (!preg_match('/[a-z]/', $password)) {
-        // //     $errors['password'] = "Password must contain at least 1 lowercase letter.";
-        // } else if (!preg_match('/[0-9]/', $password)) {
-        //     $errors['password'] = "Password must contain at least 1 number.";
-        // } else if (!preg_match('/[^a-zA-Z0-9\s]/', $password)) {
-        //     // Cek karakter spesial (kebalikan dari huruf/angka/spasi)
-        //     $errors['password'] = "Password must contain at least 1 special character (!, @, #, etc.).";
         }
         
         return $errors;
@@ -155,28 +136,72 @@ class UserController {
             session_start();
         }
         
-        // Hapus semua variabel sesi
+        // Hapus semua variabel sesi, cookie sesi, dan cookie 'Remember Me'
         $_SESSION = array();
-
-        // Hapus cookie sesi
         if (ini_get("session.use_cookies")) {
             $params = session_get_cookie_params();
-            setcookie(session_name(), '', time() - 42000,
-                $params["path"], $params["domain"],
-                $params["secure"], $params["httponly"]
-            );
+            setcookie(session_name(), '', time() - 42000, $params["path"], $params["domain"], $params["secure"], $params["httponly"]);
         }
-        
-        // Hapus cookie 'Remember Me' (Jika digunakan pada Login)
         if (isset($_COOKIE['UserID'])) {
             setcookie('UserID', '', time() - 3600, "/");
         }
 
-        // Hancurkan sesi
         session_destroy();
         
+        // Redirect ke home
         header("Location: ../Views/guest/home.php"); 
         exit;
+    }
+
+
+    /**
+     * Mengambil detail profil lengkap untuk User tertentu.
+     */
+    public function getUserProfile($user_id) {
+        if (empty($user_id) || !is_numeric($user_id)) {
+            return false;
+        }
+
+        // Mengambil semua kolom yang dibutuhkan View
+        $sql = "SELECT userid, username, useremail, userrole
+                FROM msuser 
+                WHERE userid = ?";
+
+        try {
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute([(int)$user_id]);
+            return $stmt->fetch(PDO::FETCH_ASSOC);
+        } catch (PDOException $e) {
+            error_log("DB Error fetching user profile: " . $e->getMessage());
+            return false;
+        }
+    }
+
+    public function updateProfile($user_id, $data) {
+        $sql = "UPDATE msuser SET 
+                    username = ?, 
+                    useremail = ?
+                WHERE userid = ?";
+                
+        try {
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute([
+                trim($data['username']),
+                trim($data['useremail']),
+                (int)$user_id
+            ]);
+            
+            // ... (Logika success/failure) ...
+            if ($stmt->rowCount() > 0 || $this->getUserProfile($user_id)) {
+                // ...
+                return ['success' => true, 'message' => 'Profil berhasil diperbarui.'];
+            }
+            
+        } catch (PDOException $e) {
+            // ... (Error handling) ...
+            error_log("DB Error updating profile: " . $e->getMessage());
+            return ['success' => false, 'message' => 'Terjadi kesalahan database saat update.'];
+        }
     }
 
 }
@@ -195,36 +220,62 @@ if (isset($_GET['action'])) {
 
     if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         
+        // 1. Logika Register
         if ($_GET['action'] == 'register') {
-            // Panggil registerUser
             $controller->registerUser($_POST); 
 
+        // 2. Logika Login
         } elseif ($_GET['action'] == 'login') {
-            // Panggil loginUser
-            $email = $_POST['email'] ?? '';
+            $email = $_POST['email'] ?? '';     
             $password = $_POST['password'] ?? '';
             $rememberMe = isset($_POST['remember']); 
 
             $result = $controller->loginUser($email, $password, $rememberMe);
             
             if ($result['success']) {
-                // Redirect ke home page jika sukses
-                header("Location: ../Views/guest/home.php"); // Ganti dengan jalur home yang benar
+                header("Location: ../Views/guest/home.php"); 
                 exit;
             } else {
-                // Simpan error message ke session dan redirect ke login
                 $_SESSION['error_message'] = $result['message'];
                 $_SESSION['input_email'] = $email;
                 
-                header("Location: ../Views/login.php"); 
+                // Asumsi halaman login ada di View, bukan di root
+                header("Location: ../Views/guest/login.php"); 
                 exit;
             }
+        
+        // 3. Logika Update Profile
+        } elseif ($_GET['action'] == 'update_profile') {
+            
+            // *PERBAIKAN KRITIS: Ambil User ID dari session*
+            if (!isset($_SESSION['UserID'])) {
+                 header("Location: ../Views/guest/login.php"); 
+                 exit;
+            }
+            $user_id = $_SESSION['UserID'];
+
+            $data_to_update = [
+                'username' => $_POST['username'] ?? '',
+                'useremail' => $_POST['useremail'] ?? '',
+            ];
+            
+            $result = $controller->updateProfile($user_id, $data_to_update);
+            
+            if ($result['success']) {
+                $_SESSION['success_message'] = $result['message'];
+            } else {
+                $_SESSION['error_message'] = $result['message'];
+                $_SESSION['old_input'] = $data_to_update; // Simpan input lama
+            }
+            
+            // Redirect kembali ke halaman profile
+            header("Location: ../Views/guest/profile.php");
+            exit;
         }
 
     } elseif ($_SERVER['REQUEST_METHOD'] == 'GET') {
 
         if ($_GET['action'] == 'logout') {
-            // Panggil logoutUser
             $controller->logoutUser();
         }
     }

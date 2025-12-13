@@ -66,6 +66,43 @@ class AdminController {
     }
 }
 
+public function insertNewUser($username, $email, $password, $role) {
+    // 1. Validasi Input
+    if (empty(trim($username)) || empty(trim($email)) || empty(trim($password)) || empty(trim($role))) {
+        return ['success' => false, 'message' => "Semua field harus diisi."];
+    }
+
+    // 2. Validasi Email
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        return ['success' => false, 'message' => "Format email tidak valid."];
+    }
+
+    // 3. Hash Password
+    $hashed_password = password_hash($password, PASSWORD_DEFAULT);
+
+    // 4. Query Database
+    $sql = "INSERT INTO msuser (username, useremail, userpassword, userrole) VALUES (?, ?, ?, ?)";
+    
+    try {
+        // Cek duplikasi email (opsional, tergantung CONSTRAINT database Anda)
+        $check_sql = "SELECT COUNT(*) FROM msuser WHERE useremail = ?";
+        $check_stmt = $this->db->prepare($check_sql);
+        $check_stmt->execute([$email]);
+        if ($check_stmt->fetchColumn() > 0) {
+            return ['success' => false, 'message' => "Email sudah terdaftar. Gunakan email lain."];
+        }
+
+        // Lakukan Insert
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([trim($username), trim($email), $hashed_password, strtolower($role)]);
+        
+        return ['success' => true, 'message' => 'Pengguna baru berhasil ditambahkan!']; 
+    } catch (PDOException $e) {
+        // Log error, berikan pesan generik kepada user
+        error_log("DB Error inserting new user: " . $e->getMessage());
+        return ['success' => false, 'message' => 'Terjadi kesalahan database saat penambahan pengguna.'];
+    }
+}
 
     public function deleteUser($userID_to_delete, $current_user_id) {
         if ($userID_to_delete == $current_user_id) {
@@ -118,42 +155,66 @@ class AdminController {
 
 if (isset($_GET['action'])) {
     
-    // Inisialisasi controller di sini jika diperlukan, atau pindahkan inisialisasi ke dalam blok if/elseif
-    
-    // Asumsi AdminController yang menangani update/delete
+    // Inisialisasi Controller yang dibutuhkan
+    // Perhatikan: Anda mungkin perlu memastikan ini tidak double-inisialisasi
+    // jika AdminController sudah di-require/inisialisasi di file View
     $adminController = new AdminController(); 
-    
-    // Asumsi UserController yang menangani umum
     $userController = new UserController();
 
-
-    // --- 1. LOGIKA POST (Update Role) ---
+    // Pastikan session dimulai (jika belum)
+    if (session_status() == PHP_SESSION_NONE) {
+        session_start();
+    }
+    
+    // --- 1. LOGIKA POST (Insert User, Update Role) ---
     if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+        
+        // Cek jika action yang dipanggil adalah insert new user
+        if ($_GET['action'] == 'insert_new_user') {
+            
+            $username = $_POST['username'] ?? '';
+            $email = $_POST['useremail'] ?? '';
+            $password = $_POST['userpassword'] ?? '';
+            $role = $_POST['userrole'] ?? 'member'; 
+
+            // PERBAIKAN: Panggil dari $adminController
+            $result = $adminController->insertNewUser($username, $email, $password, $role); 
+            
+            if ($result['success']) {
+                $_SESSION['success_message'] = $result['message'];
+                header("Location: ../Views/admin/manageUser.php"); 
+                exit;
+            } else {
+                $_SESSION['error_message'] = $result['message'];
+                // Jika gagal, simpan input lama ke session
+                $_SESSION['old_input'] = $_POST; 
+                header("Location: ../Views/admin/addUser.php"); 
+                exit;
+            }
+        }
         
         // Cek jika action yang dipanggil adalah update role
         if ($_GET['action'] == 'updateUserRole') {
             
-            $user_id = $_POST['user_id'];
-            $new_role = $_POST['role'];
-
-            // Panggil metode dari AdminController (atau controller tempat Anda meletakkan fungsi)
-            $result = $adminController->updateUserRole($user_id, $new_role);
+            $user_id = $_POST['user_id'] ?? null;
+            $new_role = $_POST['role'] ?? null;
             
-            if (session_status() == PHP_SESSION_NONE) {
-                session_start();
+            if ($user_id && $new_role) {
+                $result = $adminController->updateUserRole($user_id, $new_role);
+                
+                if ($result['success']) {
+                    $_SESSION['success_message'] = $result['message'];
+                } else {
+                    $_SESSION['error_message'] = $result['message'];
+                }
+            } else {
+                 $_SESSION['error_message'] = "Invalid user ID or role submitted.";
             }
 
-            if ($result['success']) {
-                $_SESSION['success_message'] = $result['message'];
-            } else {
-                $_SESSION['error_message'] = $result['message'];
-            }
             // Redirect kembali ke halaman Manage Users setelah update
-            header("Location: ../Views/admin/manageUser.php");
+            header("Location: ../Views/admin/manage_users.php"); // Pastikan nama file View: manage_users.php
             exit;
         }
-
-        // ... Tambahkan logika POST lainnya di sini (Login, Register, dll.) ...
 
     } 
     
@@ -167,28 +228,24 @@ if (isset($_GET['action'])) {
         // Logika DELETE User
         if ($_GET['action'] == 'delete_user' && isset($_GET['id'])) {
             
+            // Asumsi UserID sudah tersedia di session
             $current_admin_id = $_SESSION['UserID'] ?? null;
             $user_id_to_delete = $_GET['id'];
             
             if ($current_admin_id) {
-                // Panggil deleteUser dari AdminController atau UserController (tergantung di mana Anda meletakkannya)
                 $result = $adminController->deleteUser($user_id_to_delete, $current_admin_id);
                 
-                if (session_status() == PHP_SESSION_NONE) {
-                    session_start();
-                }
-
                 if ($result['success']) {
                     $_SESSION['success_message'] = $result['message'];
                 } else {
                     $_SESSION['error_message'] = $result['message'];
                 }
+                
                 // Redirect kembali ke Manage Users
-                header("Location: ../Views/admin/manageUser.php");
+                header("Location: ../Views/admin/manage_users.php"); // Pastikan nama file View: manage_users.php
                 exit;
             }
         }
     }
 }
-
 ?>

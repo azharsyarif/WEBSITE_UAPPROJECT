@@ -31,7 +31,7 @@ $message = $_SESSION['success_message'] ?? $_SESSION['error_message'] ?? null;
 $message_class = isset($_SESSION['success_message']) ? 'success' : 'error';
 unset($_SESSION['success_message'], $_SESSION['error_message']);
 
-?>
+?>  
 
 <!DOCTYPE html>
 <html lang="en">
@@ -62,6 +62,11 @@ unset($_SESSION['success_message'], $_SESSION['error_message']);
                 <?php echo htmlspecialchars($message); ?>
             </div>
         <?php endif; ?> -->
+        <div style="display: flex; justify-content: flex-end; margin-bottom: 15px;">
+            <a href="addUser.php" style="text-decoration: none; padding: 10px 15px; background: #28a745; color: white; border-radius: 4px; font-weight: bold;">
+                + Add New User
+            </a>
+        </div>
 
         <div style="margin-bottom: 30px; padding: 15px; border: 1px solid #eee; border-radius: 8px;">
             <h3>Search Users</h3>

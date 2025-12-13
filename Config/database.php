@@ -4,9 +4,9 @@
 function connectDB() {
     // 1. Definisikan Kredensial Koneksi
     $dbhost = 'localhost';
-    $dbname = 'pfb_pr'; // PASTIKAN GANTI INI DENGAN NAMA DATABASE ANGINBNB ANDA
+    $dbname = 'pfb_pr';
     $dbuser = 'postgres'; 
-    $dbpass = '220202'; // GANTI DENGAN PASSWORD POSTGRES ANDA
+    $dbpass = '220202';
     $dbport = '5432'; 
 
     $pdo = null; // Variabel koneksi

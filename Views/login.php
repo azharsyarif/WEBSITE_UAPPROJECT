@@ -58,7 +58,7 @@
                     <label for="password" style="display: block; margin-bottom: 8px; color: #555; font-weight: bold;">Password</label>
                     <input type="password" id="password" name="password" required style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; box-sizing: border-box;">
                 </div>
-                <input type="checkbox" name="remember" id="remember" style="margin-right: 8px;"><span>Remember me for 7 days</span> [cite: 98]
+                <input type="checkbox" name="remember" id="remember" style="margin-right: 8px;"><span>Remember me for 7 days</span>
                 <button type="submit" style="width: 100%; padding: 10px; background: #fb335d; color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 10px;">Sign in</button>
                 <p style="text-align: center; color: gray;">Don't have an account? <a href="/Views/register.php" style="color: #fb335d; text-decoration: none;">Sign up</a> </p>
             </form>

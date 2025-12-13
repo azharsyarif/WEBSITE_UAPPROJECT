@@ -10,9 +10,7 @@
 
     require_once '../../Controllers/PaymentController.php';
     $controller = new PaymentController();
-
     $payment_types = $controller->getAllPaymentTypes(); 
-
     $message = $_SESSION['success_message'] ?? $_SESSION['error_message'] ?? null;
     $message_class = isset($_SESSION['success_message']) ? 'success-msg' : 'error-msg';
 
